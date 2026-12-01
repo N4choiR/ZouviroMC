@@ -4,6 +4,7 @@ import { processJson } from "../engines/browser/json.engine";
 import { processHtml } from "../engines/browser/html.engine";
 import { processCss } from "../engines/browser/css.engine";
 import { processJavaScript } from "../engines/browser/javascript.engine";
+import { processXml } from "../engines/browser/xml.engine";
 
 type Theme = "dark" | "light";
 type Indentation = 2 | 4;
@@ -125,7 +126,8 @@ function App() {
   const isHtml = language === "html";
   const isCss = language === "css";
   const isJavascript = language === "javascript";
-  const isSupported = isJson || isHtml || isCss || isJavascript;
+  const isXml = language === "xml";
+  const isSupported = isJson || isHtml || isCss || isJavascript || isXml;
 
   const setSource = (value: string) => {
     setCodes((current) => ({ ...current, [language]: value }));
@@ -146,11 +148,13 @@ function App() {
 
     const result = isJavascript
       ? await processJavaScript(source, operation, indentation)
-      : isHtml
-        ? processHtml(source, operation)
-        : isCss
-          ? processCss(source, operation, indentation)
-          : processJson(source, operation, indentation);
+      : isXml
+        ? processXml(source, operation, indentation)
+        : isHtml
+          ? processHtml(source, operation)
+          : isCss
+            ? processCss(source, operation, indentation)
+            : processJson(source, operation, indentation);
 
     if (result.success && operation !== "validate") {
       setOutputs((current) => ({
@@ -310,7 +314,7 @@ function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(isJson || isCss || isJavascript) && (
+            {(isJson || isCss || isJavascript || isXml) && (
               <label className="flex items-center gap-2 text-xs mc-secondary">
                 Indent
                 <select
