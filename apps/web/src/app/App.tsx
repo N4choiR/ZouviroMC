@@ -3,6 +3,7 @@ import { CodeEditor, type CodeLanguage } from "../components/editor/CodeEditor";
 import { processJson } from "../engines/browser/json.engine";
 import { processHtml } from "../engines/browser/html.engine";
 import { processCss } from "../engines/browser/css.engine";
+import { processJavaScript } from "../engines/browser/javascript.engine";
 
 type Theme = "dark" | "light";
 type Indentation = 2 | 4;
@@ -112,6 +113,10 @@ function App() {
   const [indentation, setIndentation] = useState<Indentation>(2);
   const [statuses, setStatuses] =
     useState<Partial<Record<CodeLanguage, OperationStatus>>>({});
+  const [copyFeedback, setCopyFeedback] = useState<{
+    target: "input" | "output";
+    message: string;
+  } | null>(null);
 
   const source = codes[language];
   const output = outputs[language];
@@ -119,7 +124,8 @@ function App() {
   const isJson = language === "json";
   const isHtml = language === "html";
   const isCss = language === "css";
-  const isSupported = isJson || isHtml || isCss;
+  const isJavascript = language === "javascript";
+  const isSupported = isJson || isHtml || isCss || isJavascript;
 
   const setSource = (value: string) => {
     setCodes((current) => ({ ...current, [language]: value }));
@@ -133,16 +139,18 @@ function App() {
     setStatuses((current) => ({ ...current, [language]: undefined }));
   };
 
-  const handleOperation = (
+  const handleOperation = async (
     operation: "minify" | "beautify" | "validate",
   ) => {
     if (!isSupported) return;
 
-    const result = isHtml
-      ? processHtml(source, operation)
-      : isCss
-        ? processCss(source, operation, indentation)
-        : processJson(source, operation, indentation);
+    const result = isJavascript
+      ? await processJavaScript(source, operation, indentation)
+      : isHtml
+        ? processHtml(source, operation)
+        : isCss
+          ? processCss(source, operation, indentation)
+          : processJson(source, operation, indentation);
 
     if (result.success && operation !== "validate") {
       setOutputs((current) => ({
@@ -159,6 +167,26 @@ function App() {
         message: result.message,
       },
     }));
+  };
+
+  const handleCopy = async (
+    value: string,
+    target: "input" | "output",
+  ) => {
+    if (!value) return;
+
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyFeedback({ target, message: "Copied!" });
+    } catch {
+      setCopyFeedback({ target, message: "Copy failed" });
+    }
+
+    window.setTimeout(() => {
+      setCopyFeedback((current) =>
+        current?.target === target ? null : current
+      );
+    }, 1800);
   };
 
   useEffect(() => {
@@ -282,7 +310,7 @@ function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(isJson || isCss) && (
+            {(isJson || isCss || isJavascript) && (
               <label className="flex items-center gap-2 text-xs mc-secondary">
                 Indent
                 <select
@@ -340,12 +368,24 @@ function App() {
                 </span>
               </div>
 
-              <button
-                className="text-xs mc-secondary hover:text-[var(--text-primary)]"
-                onClick={clearCurrentLanguage}
-              >
-                Clear
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  className="mc-button"
+                  onClick={() => handleCopy(source, "input")}
+                  disabled={!source}
+                  title="Copy input code"
+                >
+                  {copyFeedback?.target === "input"
+                    ? copyFeedback.message
+                    : "Copy"}
+                </button>
+                <button
+                  className="text-xs mc-secondary hover:text-[var(--text-primary)]"
+                  onClick={clearCurrentLanguage}
+                >
+                  Clear
+                </button>
+              </div>
             </div>
 
             <div className="mc-editor-shell">
@@ -371,7 +411,19 @@ function App() {
                 <span className="text-xs mc-muted">Processed code</span>
               </div>
 
-              <span className="mc-readonly-label">READ ONLY</span>
+              <div className="flex items-center gap-2">
+                <button
+                  className="mc-button"
+                  onClick={() => handleCopy(output, "output")}
+                  disabled={!output}
+                  title="Copy processed code"
+                >
+                  {copyFeedback?.target === "output"
+                    ? copyFeedback.message
+                    : "Copy"}
+                </button>
+                <span className="mc-readonly-label">READ ONLY</span>
+              </div>
             </div>
 
             <div className="mc-editor-shell mc-output-shell">
